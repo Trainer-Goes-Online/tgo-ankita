@@ -188,7 +188,7 @@ const DAYS = [
     slots: DAY1_SLOTS,
     kicker: 'Theory & Clarity',
     title: 'Understand Your Fertility & Know Where to Start',
-    body: 'The 2-hour Fertility Reset Blueprint. After months of trying, finally understand how your cycle, probable ovulation and lifestyle routines fit together.',
+    body: 'The 1.5-hour Fertility Reset Blueprint. After months of trying, finally understand how your cycle, probable ovulation and lifestyle routines fit together.',
     points: [
       'How your menstrual cycle and fertile window work',
       'Fertile-window awareness, including irregular cycles',
