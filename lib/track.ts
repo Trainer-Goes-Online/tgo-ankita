@@ -1,159 +1,38 @@
 'use client';
 
-import { PRICE_RUPEES } from '@/app/_landing/offer';
-import { ADDONS, cleanAddons, orderTotal, type AddonId } from '@/lib/addons';
 import { collectSignals } from '@/lib/client-signals';
+import { ITEM_ID, PRODUCT_LABEL } from '@/lib/free-class';
+import { ga4ViewItem, once } from '@/lib/ga4';
 import type { SendableEvent } from '@/lib/meta-capi';
-import { PRODUCT_LABEL } from '@/lib/product-label';
-import {
-  ga4AddPaymentInfo,
-  ga4AddToCart,
-  ga4BeginCheckout,
-  ga4Purchase,
-  ga4ViewItem,
-  once,
-  type Ga4Item,
-} from '@/lib/ga4';
 
 /**
- * The one place a page calls to record something. Each function fires the
- * matching event on both platforms: Meta via the CAPI route under its CUSTOM
- * name (the dataset is health & wellness restricted, so the standard
- * AddToCart/InitiateCheckout/Purchase names are never sent), GA4 by its own
- * recommended name.
+ * The one place a page calls to record something from the browser.
  *
- * The vocabularies differ and that is expected: Meta's itc_event is GA4's
- * begin_checkout. Mapping them here keeps that translation in one
- * file instead of every call site.
+ * Only the landing-page view lives here. The registration itself is reported
+ * by /api/register on the server (Meta `lead_event`, GA4 `generate_lead`),
+ * because that is where it is proven.
  */
 
-/* The GA4 item label comes from lib/product-label.ts, the same neutral string
-   the server routes send. Two copies of it would drift, and the surface this
-   sits on is one of the ones a dataset gets classified on. */
-const VALUE = PRICE_RUPEES;
-const ITEM: Ga4Item = {
-  item_id: 'bwy-2day-reset',
-  item_name: PRODUCT_LABEL,
-  price: VALUE,
-  quantity: 1,
-};
-const money = { value: VALUE, currency: 'INR', items: [ITEM] };
-
-/* The cart once add-ons are ticked: the challenge plus one line per add-on, so
-   GA4's item report splits revenue the way Pabbly does. */
-const cart = (addons: AddonId[]) => ({
-  value: orderTotal(addons),
-  currency: 'INR',
-  items: [
-    ITEM,
-    ...cleanAddons(addons).map((id) => ({
-      item_id: `bwy-addon-${ADDONS[id].sku}`,
-      item_name: ADDONS[id].label,
-      price: ADDONS[id].price,
-      quantity: 1,
-    })),
-  ],
-});
-
-type Person = {
-  email?: string;
-  phone?: string;
-  firstName?: string;
-  lastName?: string;
-  city?: string;
-  /** ISO 3166-1 alpha-2, from the checkout's country picker. */
-  country?: string;
-  /** `working_professional` | `homemaker`, from the checkout's select. */
-  occupation?: string;
-};
-
-/**
- * Fire-and-forget: analytics must never block or fail a click.
- *
- * `eventName` is the closed union, not a string. The route already runs an
- * allow-list on the server, but a plain string here means a typo or a
- * well-meant new event name reaches the network before anything rejects it,
- * and on a health-adjacent offer the event name is one of the surfaces Meta
- * reads when it classifies a dataset. Typed, the mistake does not compile, and
- * adding a name is a review rather than an edit.
- */
-function capi(eventName: SendableEvent, person: Person = {}) {
+/** Fire-and-forget: analytics must never block or fail a click. `eventName`
+ *  is the closed union, so a typo does not compile. */
+function capi(eventName: SendableEvent) {
   const s = collectSignals();
   try {
     void fetch('/api/meta/event', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ eventName, ...s, ...person }),
-      keepalive: true, // survives the navigation a CTA click causes
+      body: JSON.stringify({ eventName, ...s }),
+      keepalive: true,
     });
   } catch {
     /* ignore */
   }
 }
 
-/** Landing page: the offer has been seen. Once per SESSION, not per browser:
- *  a durable key would mean a returning visitor never produces another
- *  ViewContent, which starves the retargeting audience. */
+/** Landing page: the offer has been seen. Once per SESSION. */
 export function trackViewItem() {
   once('view_item', () => {
     capi('ViewContent');
-    ga4ViewItem(money);
-  });
-}
-
-/**
- * Checkout ARRIVAL. Named for the Meta event it sends, not for where it once
- * fired: this used to run off a delegated [data-cta] click listener on the
- * landing page and was moved to the checkout's mount. Do not move it back. A
- * page with five to seven CTAs double-counts anyone who taps two of them, and a
- * click is not an arrival. See FunnelTracker for the full note.
- */
-export function trackAddToCart() {
-  capi('atc_event');
-  ga4AddToCart(money);
-}
-
-/** The checkout page has loaded. */
-export function trackBeginCheckout() {
-  ga4BeginCheckout(money);
-}
-
-/**
- * Details valid and the buyer is about to be handed to the gateway. This is
- * the real intent, and on a REDIRECT gateway it is also the last thing this
- * page will ever be able to report: the next navigation leaves the site. It
- * survives that navigation because capi() posts with keepalive: true.
- */
-export function trackInitiateCheckout(person: Person, addons: AddonId[] = []) {
-  capi('itc_event', person);
-
-  /* qc_event, for working professionals only, at the same instant.
-     Not a new funnel stage: itc_event already marks this moment, but
-     a separate event so the segment the client actually sells to can be
-     optimised toward and seeded into a lookalike. Homemakers deliberately get
-     no second event: a qc_event audience that contains both answers
-     cannot be targeted as one.
-
-     Fired as its own call rather than folded into the one above because Meta
-     dedupes on event_name + event_id, and the route derives a different id per
-     name. Two calls, two events, no collision. */
-  if (person.occupation === 'working_professional') {
-    capi('qc_event', person);
-  }
-
-  ga4AddPaymentInfo(cart(addons));
-}
-
-/**
- * GA4 only. Meta's `sales` event comes from the Razorpay webhook, where the payment
- * is proven, firing it here as well would double-count every sale.
- */
-export function trackPurchase(transactionId: string, addons: AddonId[] = []) {
-  /* Keyed on the payment id, not a fixed string: a refresh, a back-forward, or
-     the buyer reopening the confirmation link must not count the sale twice,
-     but a genuine second purchase later must still count. Without this GA4
-     revenue inflates every time someone reloads the page. */
-  once(`purchase_${transactionId}`, () => {
-    ga4Purchase({ transactionId, ...cart(addons) });
+    ga4ViewItem({ item_id: ITEM_ID, item_name: PRODUCT_LABEL });
   });
 }

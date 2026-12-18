@@ -7,36 +7,26 @@ import crypto from 'crypto';
  * This dataset carries Meta's "Health and wellness condition" restriction.
  * Meta blocks the mid/lower-funnel STANDARD events (Purchase, AddToCart,
  * InitiateCheckout, Lead, Subscribe) by name for such datasets, so none of
- * them is sent. Each is replaced by a neutral, PHI-free custom event, and the
- * campaigns optimise on the custom event directly (no Custom Conversion):
- *
- *     AddToCart         ->  atc_event
- *     InitiateCheckout  ->  itc_event
- *     QualifiedLead     ->  qc_event
- *     Purchase          ->  sales
+ * them is sent. The free-class registration, which would be a standard Lead,
+ * goes as the neutral custom event `lead_event`, and campaigns optimise on it
+ * directly (no Custom Conversion).
  *
  * ViewContent is upper-funnel and is not in the blocked set, so it stays.
- * Never re-add a standard Purchase/AddToCart/InitiateCheckout/Lead here,
- * browser or server: it re-triggers the restriction. See
- * META_HEALTH_WELLNESS_RESTRICTION_SOP.md.
+ * Never add a standard Lead/Purchase here, browser or server: it re-triggers
+ * the restriction. See META_HEALTH_WELLNESS_RESTRICTION_SOP.md.
  *
- * Payload hygiene, the other half of the classification risk. A restriction,
- * once applied, binds at the root domain and is not cleanly reversible, and
- * this offer sells against a body. Every signal we CAN remove is removed, on
- * the two surfaces this file owns:
+ * Payload hygiene, the other half of the classification risk:
  *
- *   `custom_data`: value, currency and order_id ONLY (plus the reviewed
- *   occupation enum). No `content_name`, no product string, no category, no
- *   UTM, no fbclid. custom_data is NOT hashed and IS read: a product name
- *   naming a condition, arriving on every event, is a plain-text declaration
- *   of that condition, and `utm_campaign` values drift toward symptom language
- *   with nobody reviewing them.
+ *   `custom_data`: EMPTY on every event this funnel sends. No content_name,
+ *   no product string, no pregnancy week, no UTM. custom_data is NOT hashed
+ *   and IS read, and a pregnancy week on every lead is a plain-text health
+ *   declaration.
  *
- *   `event_source_url`: reduced to the ORIGIN. A path naming the condition
- *   carries the same declaration in the same crawl.
+ *   `event_source_url`: reduced to the ORIGIN, so a path can never carry one
+ *   either.
  *
- * `user_data` is untouched and stays maximal: it is all SHA-256 hashed, it is
- * what EMQ is scored on, and it declares nothing about the offer.
+ * `user_data` stays maximal: it is all SHA-256 hashed, it is what EMQ is
+ * scored on, and it declares nothing about the offer.
  */
 
 export type Utm = {
@@ -63,38 +53,20 @@ export function originOnly(url: string): string {
   }
 }
 
-/** Meta's standard events still sent. Only the upper-funnel ViewContent: the
- *  restricted standard events are all replaced by custom ones below. */
+/** Meta's standard events still sent. Only the upper-funnel ViewContent. */
 export type StandardEvent = 'ViewContent';
 
 /**
  * Custom events, a closed union: a free-form string is how a health term
- * eventually reaches Meta as an event name, which is the surface that gets a
- * dataset classified. Adding a name is a review, not an edit.
+ * eventually reaches Meta as an event name. Adding a name is a review, not an
+ * edit.
  *
- *   atc_event  checkout page arrival (was AddToCart)
- *   itc_event  details valid, payment sheet opening (was InitiateCheckout)
- *   qc_event   same instant as itc_event, but only for the occupation the
- *              client sells to (was QualifiedLead); a segment label for
- *              optimisation and lookalike seeding
- *   sales      captured payment, webhook only (was Purchase)
- *
- * None carries a condition word, which is what keeps them safe.
+ *   lead_event  free-class registration, sent by /api/register only
+ *               (in place of the standard Lead)
  */
-export type CustomEvent = 'atc_event' | 'itc_event' | 'qc_event' | 'sales';
+export type CustomEvent = 'lead_event';
 
 export type SendableEvent = StandardEvent | CustomEvent;
-
-/**
- * The occupation answer, as a closed union rather than a string.
- *
- * This is the ONE descriptive value allowed into custom_data, and the type is
- * what keeps that true: neither member is a health or condition term, and a
- * free-form string here would be an open door for the next field someone
- * decides to "just add". If a third option is ever added to the checkout, it
- * gets reviewed here before it can reach Meta.
- */
-export type Occupation = 'working_professional' | 'homemaker';
 
 export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
@@ -161,7 +133,7 @@ function buildUserData(u: UserSignals) {
 /**
  * One event, one POST. Returns Meta's response so routes can log it; never
  * throws into a request, because a failed analytics call must not fail a
- * payment or a page.
+ * registration or a page.
  */
 export async function sendCapiEvent(params: {
   pixelId: string;
@@ -170,18 +142,6 @@ export async function sendCapiEvent(params: {
   eventId: string;
   eventSourceUrl: string;
   user: UserSignals;
-  valueRupees: number;
-  currency: string;
-  /* An opaque gateway id (the Razorpay order id). It says nothing
-     about what was bought, and Meta uses it for its own deduplication of a
-     purchase across sources. */
-  orderId?: string;
-  /* The working-professional / homemaker split. Typed, not free-form, see the
-     Occupation union above. This is the one descriptive value that earns its
-     place in custom_data: it is what the audience segmentation and the
-     qc_event optimisation are built on, and neither of its two possible
-     values names a condition. */
-  occupation?: Occupation;
   testEventCode?: string;
 }): Promise<{ ok: boolean; status: number; body: unknown }> {
   const body = {
@@ -193,16 +153,10 @@ export async function sendCapiEvent(params: {
         event_source_url: originOnly(params.eventSourceUrl),
         action_source: 'website',
         user_data: buildUserData(params.user),
-        /* Nothing may be added here without the same review these four got.
-           See the classification note at the top of this file: every key below
-           is a number, an opaque id, or one of two reviewed enum values, and
-           that is the property that keeps this dataset unclassified. */
-        custom_data: {
-          currency: params.currency,
-          value: params.valueRupees,
-          ...(params.orderId && { order_id: params.orderId }),
-          ...(params.occupation && { occupation: params.occupation }),
-        },
+        /* Empty on purpose: the class is free (a zero value would report a
+           transaction that never happened) and anything descriptive here is
+           read in plain text. See the note at the top of this file. */
+        custom_data: {},
       },
     ],
     ...(params.testEventCode && { test_event_code: params.testEventCode }),

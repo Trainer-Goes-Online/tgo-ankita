@@ -1,0 +1,94 @@
+/* ══════════════════════════════════════════════════════════════════════════
+ *  The free class pages: landing (/) and thank-you (/thank-you).
+ *
+ *  The rules from the <style> blocks of prenatal-free-class.html and
+ *  thank-you.html, verbatim apart from two things: every rule is scoped under
+ *  .fc, and the Google Fonts names point at the next/font variables.
+ *
+ *  Scoping does real work here. Tailwind's preflight and globals.css set a
+ *  border-box model, a 17px/1.65 body, uncoloured links and heading tracking,
+ *  none of which the source pages were designed on. The first block puts the
+ *  browser defaults back inside .fc so the pages render as the files do.
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── browser defaults, restored ── */
+.fc {
+  font-size: 16px;
+  line-height: normal;
+  font-weight: 400;
+}
+.fc :where(*:not(button):not(input)),
+.fc :where(*:not(button):not(input))::before,
+.fc :where(*:not(button):not(input))::after {
+  box-sizing: content-box;
+}
+.fc :where(h1, h2, h3) {
+  letter-spacing: normal;
+  font-weight: 700;
+}
+.fc :where(a) {
+  text-decoration: underline;
+}
+
+/* ── the source pages' own rules ── */
+.fc {
+  font-family: var(--font-body), system-ui, sans-serif;
+  color: #1f1014;
+  background: #fff7f9;
+}
+.fc h1, .fc h2, .fc h3 { font-family: var(--font-display), Georgia, serif; margin: 0 }
+.fc p { margin: 0 }
+.fc ul { margin: 0 }
+.fc a { color: #c73a57 }
+.fc a:hover { color: #f24c69 }
+.fc .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #c73a57 }
+.fc .cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(#f24c69, #c73a57); color: #fff; font-family: var(--font-body), system-ui, sans-serif; font-weight: 800; font-size: 17px; border: 0; border-radius: 9999px; padding: 18px 36px; text-decoration: none; cursor: pointer; box-shadow: 0 14px 30px -14px rgba(31,16,20,.5), 0 0 0 7px rgba(248,113,134,.17) }
+.fc .cta:hover { color: #fff; filter: brightness(1.05) }
+.fc .card { background: #fff; border: 1px solid #f2d6dd; border-radius: 22px }
+.fc .slot { text-align: left; font-family: var(--font-body), system-ui, sans-serif; background: #fff; border: 1.5px solid #f2d6dd; border-radius: 14px; padding: 12px 14px; cursor: pointer; color: #1f1014 }
+.fc .slot:hover { border-color: #f87186 }
+.fc .fld { width: 100%; box-sizing: border-box; font-family: var(--font-body), system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #1f1014; background: #fff; border: 1.5px solid #f2d6dd; border-radius: 12px; padding: 13px 14px }
+.fc .fld:focus { outline: 2px solid #f87186; outline-offset: 1px }
+.fc .lbl { display: block; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #4b2a33; margin-bottom: 6px }
+.fc .obj { background: #fff; border: 1px solid #f2d6dd; border-radius: 16px; padding: 0; font-size: 15px; font-weight: 600; color: #4b2a33 }
+.fc .obj:has(input:checked) { border-color: #f87186; background: #fff4f7 }
+.fc .chk { display: flex; gap: 13px; align-items: flex-start; padding: 18px 20px; cursor: pointer }
+.fc .chk input { flex: none; width: 21px; height: 21px; margin: 1px 0 0; accent-color: #c73a57; cursor: pointer }
+.fc .slot .sd { display: block; font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #c73a57 }
+.fc .slot .st { display: block; font-size: 17px; font-weight: 800; margin-top: 2px }
+.fc .slot.sel { border-color: #f24c69; background: #ffe8ee; box-shadow: 0 0 0 3px rgba(248,113,134,.2) }
+.fc .reg { display: contents }
+
+/* Landing is 1120px wide, thank-you 900px, as in the two files. */
+.fc .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 40px }
+.fc.fc-ty .wrap { max-width: 900px }
+.fc .num { flex: none; width: 40px; height: 40px; border-radius: 9999px; background: linear-gradient(#f24c69, #c73a57); color: #fff; font-family: var(--font-display), Georgia, serif; font-weight: 800; font-size: 19px; display: flex; align-items: center; justify-content: center }
+
+/* ── Added: the form's submit states (not in the source files) ── */
+.fc .cta[disabled] { cursor: progress; filter: saturate(.7) brightness(.97) }
+.fc .reg-err { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 700; color: #b42318 }
+
+/* ══ Phones ═══════════════════════════════════════════════════════════════
+ *  Added: the source files have no mobile rules, and their 4-column grids and
+ *  42px headline do not fit a phone. Desktop is untouched; these only apply
+ *  below 720px. !important because the values they override are inline.
+ * ═══════════════════════════════════════════════════════════════════════ */
+@media (max-width: 720px) {
+  .fc .wrap { padding-inline: 18px }
+  .fc section { padding-top: 52px !important; padding-bottom: 52px !important }
+  .fc > div > section:first-child { padding-top: 28px !important; padding-bottom: 44px !important }
+  .fc h1 { font-size: 30px !important; letter-spacing: -.5px !important }
+  .fc h2 { font-size: 26px !important; letter-spacing: -.4px !important }
+
+  .fc [style*="grid-template-columns:repeat(4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
+  .fc [style*="grid-template-columns:repeat(3"] { grid-template-columns: minmax(0, 1fr) !important }
+  .fc [style*="grid-template-columns:repeat(2"]:not(.slots) { grid-template-columns: minmax(0, 1fr) !important }
+
+  .fc .card { padding: 20px !important }
+  .fc [style*="gap:40px"], .fc [style*="gap:44px"] { gap: 24px !important }
+  .fc [style*="min-height:420px"], .fc [style*="min-height:430px"] { min-height: 0 !important; aspect-ratio: 4 / 5 }
+
+  /* thank-you: number badge beside the step, a little tighter */
+  .fc.fc-ty .card > div[style*="gap:20px"] { gap: 14px !important }
+  .fc.fc-ty .num { width: 34px; height: 34px; font-size: 17px }
+}

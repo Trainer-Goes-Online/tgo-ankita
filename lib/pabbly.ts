@@ -1,55 +1,37 @@
 /**
  * Pabbly Connect: the fulfilment hand-off.
  *
- * Analytics tells Meta and GA4 that a sale happened. This tells the automation
- * who bought, so the buyer actually receives what they paid for: the WhatsApp
- * invite, the joining details, the guide downloads, the row in a sheet.
+ * Analytics tells Meta and GA4 that a registration happened. This tells the
+ * automation WHO registered, so they actually receive the class: the WhatsApp
+ * reminders, the Zoom link the evening before, the row in a sheet.
  *
- * It is fired from the Razorpay webhook and nowhere else, for the same reason
- * the `sales` event is: the webhook is the only place a payment is proven, and
- * UPI buyers routinely never return to the confirmation page. A browser-side
- * hand-off would silently skip most Indian buyers.
+ * It is fired from /api/register and nowhere else, and it goes FIRST, before
+ * Meta and GA4: no payment gateway holds a second copy of who signed up, so
+ * this is the only record that the person exists. Fulfilment must never depend
+ * on analytics being switched on.
  *
- * Failure here must never fail the webhook. A gateway retries a non-200, and a
- * retry would re-fire Meta and GA4 and double-count the sale. So this reports
- * its own success and swallows its own errors: the caller logs the result and
- * still returns 200.
+ * Failure here must never fail the registration. It reports its own success
+ * and swallows its own errors; the caller logs the result.
  *
  * ── Why this payload carries the Meta match keys too ──────────────────────
- * Pabbly is not only fulfilment; it is the ONLY place the full, unhashed
- * record of a sale exists. Meta receives hashes and nothing descriptive, GA4
- * receives no PII at all, and Razorpay holds only what it needs to charge a
- * card. So `fbc`, `fbp`, `client_ip_address`, `client_user_agent`,
- * `external_id` and `purchase_event_id` ride along here as well, they are
- * what makes it possible to rebuild, replay or reconcile a Meta event later
- * from the sheet, without which a mis-sent conversion is unrecoverable.
+ * Pabbly is the ONLY place the full, unhashed record of a registration exists.
+ * Meta receives hashes and nothing descriptive and GA4 receives no PII at all.
+ * So `fbc`, `fbp`, `client_ip_address`, `client_user_agent`, `external_id` and
+ * `lead_event_id` ride along, which is what makes it possible to rebuild or
+ * reconcile a Meta event later from the sheet.
  */
-import {
-  CALL_BOOKING_URL,
-  DAY1_DATE,
-  DAY1_TIME,
-  DAY2_DATE,
-  DAY2_TIME,
-  PRICE_RUPEES,
-  RECORDINGS_INVITE,
-  SESSION_TIMES_TZ,
-  START_DATE,
-  WHATSAPP_INVITE,
-} from '@/app/_landing/offer';
-import { ADDONS, type AddonId, type BundleKey } from '@/lib/addons';
-import { PRODUCT_LABEL } from '@/lib/product-label';
 
 export const pabblyReady = () => Boolean(process.env.PABBLY_WEBHOOK_URL);
 
-export type PabblyPurchase = {
+export type PabblyLead = {
   leadId: string;
   createdAt: string;
   firstName: string;
   lastName: string;
   email: string;
+  /** Full E.164 with the plus, e.g. +919876543210. */
   phone: string;
-  city: string;
-  /** "+91", kept apart from `phone`, which arrives as full E.164. */
+  /** "+91", kept apart from `phone`. */
   dialCode: string;
   countryCode: string;
   fbc: string;
@@ -58,9 +40,9 @@ export type PabblyPurchase = {
   clientUserAgent: string;
   externalId: string;
   eventSourceUrl: string;
-  amountRupees: number;
   isTest: boolean;
-  purchaseEventId: string;
+  /** The same id sent to Meta as the lead_event event_id. */
+  leadEventId: string;
   utmSource: string;
   utmMedium: string;
   utmCampaign: string;
@@ -69,33 +51,27 @@ export type PabblyPurchase = {
   fbclid: string;
   referrer: string;
   landingUrl: string;
-  /* Beyond the agreed column set, kept because existing Pabbly steps already
-     map them and removing a key silently blanks a column downstream. */
-  paymentId: string;
-  orderId: string;
-  currency: string;
   product: string;
-  occupation: string;
-  /** "base" | "base_recording" | "base_call" | "base_recording_call" */
-  bundle: BundleKey;
-  addons: AddonId[];
+  /** The free-class answers. */
+  pregnancyWeek: string;
+  classSlot: string;
+  classDate: string;
+  classTime: string;
+  classStartsAt: string;
+  communityLink: string;
 };
 
 /* Every key is emitted on every call, empty string where unknown. Pabbly
    builds its field mapper from the FIRST payload it sees, so a key that is
    merely absent on the first test call cannot be mapped afterwards without
-   re-running the trigger, an omitted key is far more expensive here than an
-   empty one. */
+   re-running the trigger. */
 const s = (v: unknown) => (v == null ? '' : String(v));
 
 /* One constant behind both `type` and `event`, so a workflow branching on
-   either takes the same path. This funnel emits one record type: the caller is
-   the Razorpay webhook and it only fires on payment.captured. */
-const RECORD_TYPE = 'purchase';
+   either takes the same path. */
+const RECORD_TYPE = 'free_class_registration';
 
-export async function sendPabblyPurchase(
-  p: PabblyPurchase,
-): Promise<{ ok: boolean; status: number }> {
+export async function sendPabblyLead(p: PabblyLead): Promise<{ ok: boolean; status: number }> {
   const url = process.env.PABBLY_WEBHOOK_URL ?? '';
   if (!url) return { ok: false, status: 0 };
 
@@ -103,8 +79,7 @@ export async function sendPabblyPurchase(
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      /* Flat keys, no nesting: Pabbly maps fields one level deep, and a nested
-         object arrives as an unusable blob in the step mapper. */
+      /* Flat keys, no nesting: Pabbly maps fields one level deep. */
       body: JSON.stringify({
         lead_id: s(p.leadId),
         created_at: s(p.createdAt),
@@ -112,16 +87,10 @@ export async function sendPabblyPurchase(
         last_name: s(p.lastName),
         email: s(p.email),
         phone: s(p.phone),
-        city: s(p.city),
+        /* Not asked on this form. Kept so the standard column set is intact. */
+        city: '',
         dial_code: s(p.dialCode),
         country_code: s(p.countryCode),
-        /* The record type, in the position the agreed column set puts it. It
-           carries the SAME value as `event` below, from one constant, so the
-           two can never disagree: this funnel hands off exactly one kind of
-           record, a completed purchase, because the webhook is the only caller
-           and it only fires on payment.captured. If the workflow ever means
-           something else by `type` (a product class, paid vs free), it is one
-           line here. */
         type: RECORD_TYPE,
         fbc: s(p.fbc),
         fbp: s(p.fbp),
@@ -129,12 +98,10 @@ export async function sendPabblyPurchase(
         client_user_agent: s(p.clientUserAgent),
         external_id: s(p.externalId),
         event_source_url: s(p.eventSourceUrl),
-        amount: p.amountRupees,
         /* Boolean, not the string "false": a Pabbly router condition on a
-           non-empty string treats "false" as true and would route live sales
-           down the test branch. */
+           non-empty string treats "false" as true. */
         is_test: Boolean(p.isTest),
-        purchase_event_id: s(p.purchaseEventId),
+        lead_event_id: s(p.leadEventId),
         utm_source: s(p.utmSource),
         utm_medium: s(p.utmMedium),
         utm_campaign: s(p.utmCampaign),
@@ -145,40 +112,20 @@ export async function sendPabblyPurchase(
         landing_url: s(p.landingUrl),
 
         event: RECORD_TYPE,
-        payment_id: s(p.paymentId),
-        order_id: s(p.orderId),
         name: `${s(p.firstName)} ${s(p.lastName)}`.trim(),
-        currency: s(p.currency),
         product: s(p.product),
-        occupation: s(p.occupation),
 
-        /* ── WHAT WAS BOUGHT, for the Pabbly router (add-ons, 2026-10) ────
-           `bundle` is the one key to branch on: four fixed strings, one per
-           confirmation email and WhatsApp template. The booleans are there
-           for a workflow that would rather filter than switch, and the
-           amounts split `amount` back into its lines for the sheet. */
-        bundle: p.bundle,
-        has_recording: p.addons.includes('recording'),
-        has_private_call: p.addons.includes('call'),
-        base_product: PRODUCT_LABEL,
-        base_amount: PRICE_RUPEES,
-        recording_amount: p.addons.includes('recording') ? ADDONS.recording.price : 0,
-        private_call_amount: p.addons.includes('call') ? ADDONS.call.price : 0,
-        addons: p.addons.map((id) => ADDONS[id].label).join(' + '),
-        /* Batch details, so the message templates read them from the payload
-           instead of hard-coding a date that goes stale with the next batch. */
-        start_date: START_DATE,
-        session_times: SESSION_TIMES_TZ,
-        /* Each day on its own, for messages that list both. */
-        day1_date: DAY1_DATE,
-        day2_date: DAY2_DATE,
-        day1_time: DAY1_TIME,
-        day2_time: DAY2_TIME,
-        community_link: WHATSAPP_INVITE,
-        /* Sent on every payload, empty for a buyer without that add-on, so
-           the field exists in Pabbly's mapper from the very first test. */
-        recordings_group_link: p.addons.includes('recording') ? RECORDINGS_INVITE : '',
-        call_booking_link: p.addons.includes('call') ? CALL_BOOKING_URL : '',
+        /* ── The class ───────────────────────────────────────────────────
+           `class_slot` is the button she picked, as shown ("Today 6:00 PM").
+           `class_date` / `class_time` / `class_starts_at` are that choice as a
+           real IST date, worked out at the moment she registered, so the
+           reminder templates can name the actual day. */
+        pregnancy_week: s(p.pregnancyWeek),
+        class_slot: s(p.classSlot),
+        class_date: s(p.classDate),
+        class_time: s(p.classTime),
+        class_starts_at: s(p.classStartsAt),
+        community_link: s(p.communityLink),
       }),
     });
     return { ok: res.ok, status: res.status };

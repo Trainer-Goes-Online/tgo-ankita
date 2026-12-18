@@ -5,15 +5,16 @@ import Analytics from '@/components/Analytics';
 import MetaPixel from '@/components/MetaPixel';
 import { siteUrl } from '@/lib/site-url';
 
-import LegoObserver from './_landing/lego';
-import { DATES, PRICE, SESSION_TIMES_TZ } from './_landing/offer';
 import './globals.css';
 
 /* Fraunces headlines, Manrope body. Both are variable, so next/font takes no
-   weight array. */
+   weight array. Fraunces also loads its optical-size axis, as the source page's
+   Google Fonts link does (opsz 9..144): without it large headlines render with
+   the text-size cut and look heavier than the design. */
 const display = Fraunces({
   subsets: ['latin'],
   style: ['normal', 'italic'],
+  axes: ['opsz'],
   variable: '--font-display',
   display: 'swap',
 });
@@ -24,8 +25,9 @@ const body = Manrope({
   display: 'swap',
 });
 
-const TITLE = '2-Day Fertility Reset Masterclass | Bindwithyoga';
-const DESCRIPTION = `A 2-day live masterclass with Ankita Singh: understand your cycle and fertile window, then experience gentle Period-Sync Yoga. ${DATES}, ${SESSION_TIMES_TZ}, live on Zoom, for ${PRICE}.`;
+const TITLE = 'Free Live Prenatal Yoga Class | Bindwithyoga';
+const DESCRIPTION =
+  'Join a free live prenatal yoga class with Ankita Singh. Prepare for a normal delivery and shorter labour hours. Any week of pregnancy. Live on Zoom.';
 
 /* '' when NEXT_PUBLIC_SITE_URL is unset, which is the current state. The
    metadata block below omits metadataBase and the OG url rather than naming a
@@ -52,11 +54,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  /* The announcement strip is the topmost thing on the page, so the phone
-     browser chrome continues it rather than cutting a line above it. This is
-     --navy-deep, the strip's own ground: the strip is the one dark band above
-     the fold, so the chrome matches it and not the light stage beneath. */
-  themeColor: '#C73A57',
+  /* The page's own background, so the phone browser chrome blends into it. */
+  themeColor: '#FFF7F9',
   width: 'device-width',
   initialScale: 1,
 };
@@ -65,21 +64,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-IN" className={`${display.variable} ${body.variable}`}>
       <body>
-        {/* Marks the document as JS-capable BEFORE first paint, so the CSS
-            scroll reveals only hide content when JS is there to reveal it.
-            No-JS users and crawlers see everything, and there is no flash. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: "document.documentElement.classList.add('bw-js')",
-          }}
-        />
-        {/* One set of observers for the whole document, mounted here rather
-            than per-section. Renders nothing. */}
-        <LegoObserver />
         <MetaPixel />
         {/* GA4 + Clarity, from env. Renders nothing until the ids are set.
-            Without this every browser-side GA4 call is a silent no-op and the
-            webhook reports purchases with no funnel above them. */}
+            Without this every browser-side GA4 call is a silent no-op. */}
         <Analytics />
         {children}
       </body>

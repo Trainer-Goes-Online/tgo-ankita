@@ -1,18 +1,15 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Bindwithyoga · 5-Day Fertility Reset Challenge.
+ * Bindwithyoga · Free Live Prenatal Yoga Class.
  *
  * PALETTE · ENGLISH PASTEL LAVENDER, the project skin (see
  * design-system.project.md, which overrides the locked Warm Navy). Lilac-tinted
  * off-white is the environment, deep aubergine is the structure, heather is the
  * one accent, rose is the spark, sage is semantic (ticks and guarantees) only.
  *
- * ⚠️ THIRD of three copies of the palette. The other two are the `:root` block
- * in app/globals.css and the `C` object in app/_landing/shared.tsx. All three
- * change together: this file has silently held a stale colour before on other
- * builds, and the only way to catch it is to grep the hex before calling a
- * re-skin done.
+ * ⚠️ One of two copies of the palette; the other is the `:root` block in
+ * app/globals.css. Both change together.
  *
  * The keys are roles, not colour words: `ink.deep` is the colophon floor,
  * `gold.*` is the heather accent and `coral.*` is the rose spark. `gold.deep`

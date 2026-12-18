@@ -1,36 +1,27 @@
 /**
- * / · Bindwithyoga · 5-Day Fertility Reset Challenge landing page.
+ * / · Bindwithyoga · Free Live Prenatal Yoga Class.
  *
- * Server Component shell. The above-the-fold hero is static HTML with zero
- * JavaScript on the critical path, so it paints immediately; everything below
- * arrives as a separate deferred chunk via next/dynamic, with `ssr` left on so
- * all of that markup is still in the server HTML.
+ * The page is prenatal-free-class.html, rendered as static HTML from
+ * ./_free-class/landing-body.ts. Its behaviour (slot picking, the two
+ * registration forms, ViewContent) is attached by ./_free-class/register.tsx.
  */
-import dynamic from 'next/dynamic';
+import type { Metadata } from 'next';
 
-import FunnelTracker from '@/components/FunnelTracker';
+import { LANDING_BODY } from './_free-class/landing-body';
+import RegisterForms from './_free-class/register';
+import './_free-class/free-class.css';
 
-import { Hero } from './_landing/hero';
-import { C } from './_landing/shared';
-import StickyCta from './_landing/sticky-cta';
+export const metadata: Metadata = {
+  title: 'Free Live Prenatal Yoga Class | Bindwithyoga',
+  description:
+    'Join a free live prenatal yoga class with Ankita Singh. Prepare for a normal delivery and shorter labour hours. Any week of pregnancy. Live on Zoom.',
+};
 
-const BelowFold = dynamic(() => import('./_landing/below-fold'));
-
-/**
- * overflow-x-CLIP on <main>, not hidden. `overflow-x: hidden` computes the
- * other axis to `auto`, which makes the element a scroll container, and a
- * scroll container becomes the containing block for every `position: sticky`
- * descendant. `clip` does the same visual job without creating a scrollport.
- */
 export default function Page() {
   return (
-    <main className="overflow-x-clip font-body" style={{ background: C.canvas, color: C.ink }}>
-      <FunnelTracker />
-      {/* The announcement marquee is hidden for now (AnnouncementBar in
-          ./_landing/hero). Put <AnnouncementBar /> back here to restore it. */}
-      <Hero />
-      <BelowFold />
-      <StickyCta />
-    </main>
+    <>
+      <main className="fc" dangerouslySetInnerHTML={{ __html: LANDING_BODY }} />
+      <RegisterForms />
+    </>
   );
 }

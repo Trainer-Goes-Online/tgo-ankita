@@ -1,8 +1,16 @@
 import Link from 'next/link';
 import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 
-import { LEGAL } from '@/app/_landing/legal';
-import { C } from '@/app/_landing/shared';
+import { LEGAL } from '@/lib/legal';
+
+/* The site's colours, as the free-class pages use them. */
+const C = {
+  canvas: '#FFF7F9',
+  navyDeep: '#C73A57',
+  onDark: '#FFF7F9',
+  onDarkMute: 'rgba(255, 247, 249, 0.74)',
+  inkSoft: '#4B2A33',
+};
 
 /**
  * The shell all three legal pages share: navy masthead with a way back, then a

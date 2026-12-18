@@ -1,15 +1,8 @@
 'use client';
 
 /**
- * GA4 events, standard ecommerce names only.
- *
- * Ankita's version fires `initiate_checkout`, which is Meta's vocabulary sent
- * to Google: GA4 does not recognise it, so its built-in checkout funnel stays
- * empty. These are GA4's recommended names, so the funnel and revenue reports
- * populate with no custom configuration.
- *
- * Money IS sent. Ankita deliberately omits value and currency ("pure event
- * counts"), which keeps GA4 unable to answer what anything cost or earned.
+ * Browser-side GA4 events. The registration's `generate_lead` is sent from the
+ * server (lib/ga4-server.ts), so this file only carries the landing page view.
  *
  * All failures are swallowed: analytics must never throw into a click.
  */
@@ -20,15 +13,6 @@ declare global {
     dataLayer?: unknown[];
   }
 }
-
-export type Ga4Item = {
-  item_id: string;
-  item_name: string;
-  price: number;
-  quantity: number;
-};
-
-type Money = { value: number; currency?: string; items?: Ga4Item[] };
 
 function send(name: string, params: Record<string, unknown>) {
   if (typeof window === 'undefined') return;
@@ -53,23 +37,11 @@ function send(name: string, params: Record<string, unknown>) {
   }
 }
 
-const money = (m: Money) => ({
-  value: m.value,
-  currency: m.currency ?? 'INR',
-  ...(m.items && { items: m.items }),
-});
+/** The offer has been seen. No value: the class is free. */
+export const ga4ViewItem = (item: { item_id: string; item_name: string }) =>
+  send('view_item', { items: [{ ...item, quantity: 1 }] });
 
-export const ga4ViewItem = (m: Money) => send('view_item', money(m));
-export const ga4AddToCart = (m: Money) => send('add_to_cart', money(m));
-export const ga4BeginCheckout = (m: Money) => send('begin_checkout', money(m));
-export const ga4AddPaymentInfo = (m: Money) => send('add_payment_info', money(m));
-export const ga4Purchase = (m: Money & { transactionId: string }) =>
-  send('purchase', { transaction_id: m.transactionId, ...money(m) });
-
-/* Some events should fire once rather than on every render or every click.
-   The SCOPE of "once" is decided per key below, not here: a purchase is once
-   per browser for the life of that transaction id, everything else is once per
-   SESSION. The flag is stamped BEFORE the call, so a rapid double-click or a
+/* Some events should fire once rather than on every render. The flag is stamped BEFORE the call, so a rapid double-click or a
    tab closed mid-navigation still dedupes. */
 export function once(key: string, fire: () => void) {
   if (typeof window === 'undefined') return;
@@ -80,15 +52,11 @@ export function once(key: string, fire: () => void) {
      META event too. Meta must never go dark because GA4 is misconfigured.
      GA4's own send() queues safely on its own. */
 
-  /* A purchase must never be counted twice for the same transaction, so those
-     keys are remembered for the life of the browser. Everything else is a
-     per-SESSION guard: a durable view_item key meant a returning visitor
-     generated no ViewContent ever again, which starves retargeting audiences
-     and shrinks the optimisation signal. */
-  const durable = key.startsWith('purchase_');
+  /* Per-SESSION: a durable key would mean a returning visitor never produces
+     another ViewContent, which starves retargeting audiences. */
   const k = `pp_ga4_${key}`;
   try {
-    const store = durable ? window.localStorage : window.sessionStorage;
+    const store = window.sessionStorage;
     if (store.getItem(k)) return;
     store.setItem(k, '1');
   } catch {

@@ -1,15 +1,10 @@
 import type { Metadata } from 'next';
 
 /**
- * Keeps /thank-you out of the index.
- *
- * Same mechanism as the checkout's layout: the page is a client component and
- * cannot export `metadata` itself, so the directive lives here.
- *
- * Why it matters more here than on the checkout: this page is the
- * post-purchase instructions, including the community invite. Indexed, it
- * hands the joining steps to anyone who searches, and it pollutes the
- * conversion picture by collecting organic arrivals that never paid.
+ * Keeps /thank-you out of the index (the source file's <meta name="robots"
+ * content="noindex">). The page carries the community invite: indexed, it
+ * hands the joining steps to anyone who searches, past the registration that
+ * puts them in Pabbly.
  */
 export const metadata: Metadata = {
   robots: { index: false, follow: false },

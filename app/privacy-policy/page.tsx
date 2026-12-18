@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import LegalPageLayout from '@/components/LegalPageLayout';
 
-import { LEGAL } from '../_landing/legal';
+import { LEGAL } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: `Privacy Policy | ${LEGAL.brand}`,
@@ -18,15 +18,11 @@ export default function PrivacyPolicyPage() {
       intro={`This policy explains what ${LEGAL.brand} collects when you visit this site or join the ${LEGAL.product}, why we collect it, and what you can ask us to do with it.`}
     >
       <h2>1. Information we collect</h2>
-      <p>Directly from you, when you register or pay:</p>
+      <p>Directly from you, when you register:</p>
       <ul>
         <li>
-          Your name, email address, WhatsApp number, town or city, country, and
-          whether you are a working professional or a homemaker.
-        </li>
-        <li>
-          Payment confirmation details from our payment processor. We never see
-          or store your full card number, UPI PIN or bank credentials.
+          Your name, email address, WhatsApp number, the week of pregnancy you
+          tell us, and the class time you choose.
         </li>
         <li>Anything you send us by email or message.</li>
       </ul>
@@ -45,11 +41,11 @@ export default function PrivacyPolicyPage() {
       <h2>2. How we use it</h2>
       <ul>
         <li>
-          To deliver the {LEGAL.product}: Zoom links, session reminders and the
-          included resources.
+          To deliver the {LEGAL.product}: the Zoom link, class reminders and
+          updates, and to adjust the class to your week of pregnancy.
         </li>
         <li>To answer your questions and provide support.</li>
-        <li>To send transactional email related to your purchase.</li>
+        <li>To send email and WhatsApp messages about the class you booked.</li>
         <li>
           To measure which ads and pages work, so we spend less to reach the
           people we can help.
@@ -64,24 +60,24 @@ export default function PrivacyPolicyPage() {
       <p>
         We use Meta (Facebook and Instagram) advertising tools and web analytics.
         These may set cookies and receive a hashed, non-readable version of your
-        email or phone number so a purchase can be matched to the ad that led to
-        it. They do not receive your details in a form that identifies you to
-        anyone reading them.
+        email or phone number so a registration can be matched to the ad that
+        led to it. They do not receive your details in a form that identifies
+        you to anyone reading them, and they never receive your week of
+        pregnancy.
       </p>
 
       <h2>4. Who we share it with</h2>
       <p>
-        Only with the services needed to run the programme: our payment
-        processor, our email and messaging providers, our video conferencing
-        provider, and our analytics and advertising platforms.{' '}
+        Only with the services needed to run the class: our email and messaging
+        providers, our automation and record-keeping tools, our video
+        conferencing provider, and our analytics and advertising platforms.{' '}
         <strong>We do not sell your personal information.</strong>
       </p>
 
       <h2>5. How long we keep it</h2>
       <p>
-        For as long as needed to deliver the programme and to meet tax and
-        accounting obligations. You can ask us to delete it sooner, subject to
-        those obligations.
+        For as long as needed to run the class and stay in touch with you about
+        it. You can ask us to delete it at any time.
       </p>
 
       <h2>6. Your rights</h2>
@@ -98,7 +94,7 @@ export default function PrivacyPolicyPage() {
 
       <h2>7. Children</h2>
       <p>
-        This programme is intended for adults. We do not knowingly collect
+        This class is intended for adults. We do not knowingly collect
         information from anyone under 18.
       </p>
 
