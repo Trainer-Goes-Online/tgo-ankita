@@ -10,6 +10,7 @@ import type { Metadata } from 'next';
 import { LANDING_BODY } from './_free-class/landing-body';
 import RegisterForms from './_free-class/register';
 import { withSlotPicker } from './_free-class/slot-picker';
+import { withWaWall } from './_free-class/wa-wall';
 import './_free-class/free-class.css';
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
     'Join a free live prenatal yoga class with Ankita Singh. Prepare for a normal delivery and shorter labour hours. Any week of pregnancy. Live on Zoom.',
 };
 
-const LANDING_HTML = withSlotPicker(LANDING_BODY);
+const LANDING_HTML = withWaWall(withSlotPicker(LANDING_BODY));
 
 export default function Page() {
   return (

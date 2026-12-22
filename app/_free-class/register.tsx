@@ -15,6 +15,10 @@ import { trackViewItem } from '@/lib/track';
  *    batch left are hidden, batches that have started (or start within the
  *    cutoff) are disabled, and the first open slot is pre-selected. The chosen
  *    date + time goes into that form's hidden `slot` input as a slot id.
+ *  - The video testimonials: a thumbnail until tapped, then the player.
+ *  - The WhatsApp row (./wa-wall.ts) scrolls on its own and loops, pausing
+ *    while hovered, touched or open. Arrows step it, a tap opens that message
+ *    full size with prev / next, Esc or a tap outside closes it.
  *  - Both forms submit to /api/register, which records the person in Pabbly and
  *    reports the registration to Meta and GA4, then the visitor is sent to
  *    /thank-you?slot=… as the source file's thank-you page expects.
@@ -29,6 +33,113 @@ const ERRORS: Record<string, string> = {
   'bad-slot': 'Please pick a date and a batch time.',
   'slot-closed': 'That batch has just closed. Please pick another time.',
 };
+
+/** Full-size viewer for the WhatsApp row. One at a time, built on demand. */
+function openWa(start: number) {
+  const imgs = [...document.querySelectorAll<HTMLImageElement>('.wa-card:not([aria-hidden]) img')];
+  if (!imgs.length) return;
+  let i = start;
+  const box = document.createElement('div');
+  box.className = 'wa-box';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.innerHTML =
+    '<span class="wa-n"></span><img alt="WhatsApp message from a Bindwithyoga mother">' +
+    '<button type="button" class="wa-x" aria-label="Close">&#215;</button>' +
+    '<button type="button" class="wa-l" aria-label="Previous">&#8249;</button>' +
+    '<button type="button" class="wa-r" aria-label="Next">&#8250;</button>';
+  const img = box.querySelector('img')!;
+  const n = box.querySelector('.wa-n')!;
+  const show = () => {
+    i = (i + imgs.length) % imgs.length;
+    img.src = imgs[i].currentSrc || imgs[i].src;
+    n.textContent = `${i + 1} / ${imgs.length}`;
+  };
+  const close = () => {
+    box.remove();
+    document.removeEventListener('keydown', onKey);
+    document.body.style.overflow = '';
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight') { i += 1; show(); }
+    if (e.key === 'ArrowLeft') { i -= 1; show(); }
+  };
+  box.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('.wa-l')) { i -= 1; show(); }
+    else if (t.closest('.wa-r')) { i += 1; show(); }
+    else if (t === box || t.closest('.wa-x')) close();
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.style.overflow = 'hidden';
+  document.body.appendChild(box);
+  show();
+}
+
+type Paused = HTMLElement & { _pause?: (ms: number) => void };
+
+/**
+ * Slow continuous scroll of a sideways row that holds its cards TWICE, so
+ * wrapping from the middle back to the start is invisible. Used by the
+ * WhatsApp row (always) and the video row (only on phones, where it is a
+ * row; on desktop it is a grid that does not overflow, so this idles).
+ *
+ * Built for real phones:
+ *  - only whole pixels are written to scrollLeft (mobile browsers can drop
+ *    fractional writes, which froze the row);
+ *  - hover pauses only for a real mouse (a tap fires a mouseenter with no
+ *    mouseleave, which used to pause the row for good);
+ *  - it runs even with "reduce motion" on: it is slow and stops on touch.
+ * It pauses for 4 s after a touch, wheel or arrow, while a message is open,
+ * and for good once a video is playing in the row. Returns a stop function.
+ */
+function autoScroll(row: HTMLElement | null, speed = 35): () => void {
+  if (!row) return () => {};
+  let pausedUntil = 0;
+  let hover = false;
+  let pos = row.scrollLeft;
+  let last = performance.now();
+  let raf = 0;
+  const pause = (ms: number) => { pausedUntil = performance.now() + ms; };
+  const tick = (now: number) => {
+    const dt = Math.min(64, now - last);
+    last = now;
+    const half = row.scrollWidth / 2;
+    const run =
+      !hover &&
+      now > pausedUntil &&
+      half > row.clientWidth &&
+      !document.querySelector('.wa-box') &&
+      !row.querySelector('.yt-frame');
+    if (run) {
+      if (Math.abs(row.scrollLeft - pos) > 3) pos = row.scrollLeft; // she moved it
+      pos += (speed * dt) / 1000;
+      if (pos >= half) pos -= half;
+      const px = Math.floor(pos);
+      if (px !== row.scrollLeft) row.scrollLeft = px;
+    } else {
+      pos = row.scrollLeft;
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const enter = (e: PointerEvent) => { if (e.pointerType === 'mouse') hover = true; };
+  const leave = () => { hover = false; };
+  const touch = () => pause(4000);
+  row.addEventListener('pointerenter', enter);
+  row.addEventListener('pointerleave', leave);
+  row.addEventListener('touchstart', touch, { passive: true });
+  row.addEventListener('wheel', touch, { passive: true });
+  (row as Paused)._pause = pause;
+  raf = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(raf);
+    row.removeEventListener('pointerenter', enter);
+    row.removeEventListener('pointerleave', leave);
+    row.removeEventListener('touchstart', touch);
+    row.removeEventListener('wheel', touch);
+  };
+}
 
 const slotId = (date: string, time: string) => `${date}T${time}`;
 const openSlot = (id: string) => {
@@ -87,9 +198,45 @@ export default function RegisterForms() {
     trackViewItem();
 
     document.querySelectorAll<HTMLElement>('.picker').forEach(initPicker);
+    const stopRows = [
+      autoScroll(document.querySelector<HTMLElement>('.wa-row'), 40),
+      autoScroll(document.querySelector<HTMLElement>('.yt-grid'), 30),
+    ];
 
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
+
+      /* The WhatsApp row: arrows scroll a card-width-ish step, cards open. */
+      const nav = target?.closest<HTMLButtonElement>('.wa-nav');
+      if (nav) {
+        const row = nav.parentElement?.querySelector<HTMLElement>('.wa-row');
+        if (row) {
+          (row as Paused)._pause?.(4000);
+          row.scrollBy({ left: (nav.classList.contains('wa-prev') ? -1 : 1) * row.clientWidth * 0.8, behavior: 'smooth' });
+        }
+        return;
+      }
+      const wa = target?.closest<HTMLButtonElement>('.wa-card');
+      if (wa?.dataset.wa) {
+        openWa(Number(wa.dataset.wa));
+        return;
+      }
+
+      /* A video testimonial: swap the thumbnail for the player, playing. */
+      const yt = target?.closest<HTMLButtonElement>('.yt');
+      const id = yt?.dataset.yt;
+      if (yt && id && /^[\w-]{11}$/.test(id)) {
+        const frame = document.createElement('div');
+        frame.className = 'yt-frame';
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
+        iframe.title = yt.getAttribute('aria-label') ?? 'Testimonial video';
+        iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        iframe.allowFullscreen = true;
+        frame.appendChild(iframe);
+        yt.replaceWith(frame);
+        return;
+      }
       const picker = target?.closest<HTMLElement>('.picker');
       if (!picker) return;
       const dateBtn = target?.closest<HTMLButtonElement>('.date');
@@ -166,6 +313,7 @@ export default function RegisterForms() {
     document.addEventListener('click', onClick);
     document.addEventListener('submit', onSubmit);
     return () => {
+      stopRows.forEach((stop) => stop());
       document.removeEventListener('click', onClick);
       document.removeEventListener('submit', onSubmit);
     };

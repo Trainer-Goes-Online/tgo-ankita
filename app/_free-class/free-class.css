@@ -59,6 +59,55 @@
 .fc .slot.sel { border-color: #f24c69; background: #ffe8ee; box-shadow: 0 0 0 3px rgba(248,113,134,.2) }
 .fc .reg { display: contents }
 
+/* ── Added: video testimonials. A thumbnail until tapped, then the player
+   (./register.tsx swaps in a youtube-nocookie iframe), so six videos cost six
+   images on page load, not six YouTube players. ── */
+.fc .yt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 34px }
+.fc .yt-card { margin: 0 }
+/* The second copy of the videos exists only for the looping phone row. */
+.fc .yt-dup { display: none }
+.fc .yt, .fc .yt-frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: 16px; overflow: hidden; background: #1f1014; cursor: pointer; box-shadow: 0 18px 36px -24px rgba(31,16,20,.45) }
+.fc .yt img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s }
+.fc .yt:hover img { transform: scale(1.03) }
+.fc .yt-play { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 9999px; background: linear-gradient(#f24c69, #c73a57); box-shadow: 0 0 0 7px rgba(255,255,255,.35) }
+.fc .yt-play::after { content: ""; position: absolute; left: 25px; top: 19px; border-style: solid; border-width: 12px 0 12px 19px; border-color: transparent transparent transparent #fff }
+.fc .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 }
+.fc .yt-card figcaption { margin-top: 10px; font-size: 14px; font-weight: 600; color: #4b2a33 }
+.fc .yt-card figcaption strong { display: block; font-size: 16px; font-weight: 800; color: #1f1014 }
+@media (max-width: 900px) { .fc .yt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+/* Phones: one swipeable row, the next card peeking in so it reads as a row. */
+@media (max-width: 560px) {
+  .fc .yt-grid { display: flex; overflow-x: auto; gap: 14px; margin-inline: -18px; padding: 0 18px 8px; scrollbar-width: none }
+  .fc .yt-grid::-webkit-scrollbar { display: none }
+  .fc .yt-card { flex: 0 0 84% }
+  .fc .yt-dup { display: block }
+}
+
+/* ── Added: WhatsApp testimonials, one sliding row; tap opens full size. ── */
+.fc .wa-wrap { position: relative; margin-top: 26px }
+.fc .wa-row { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none }
+.fc .wa-row::-webkit-scrollbar { display: none }
+/* Every card the same height; the width follows the screenshot, capped so a
+   very wide one is trimmed on the right rather than shrunk. */
+.fc .wa-card { flex: 0 0 auto; height: 300px; max-width: 620px; padding: 0; border: 1px solid #f2d6dd; border-radius: 14px; overflow: hidden; background: #efeae2; cursor: zoom-in; box-shadow: 0 14px 28px -22px rgba(31,16,20,.45) }
+.fc .wa-card img { height: 100%; width: auto; max-width: none; display: block; object-fit: cover; object-position: left top }
+.fc .wa-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 0; background: #fff; color: #c73a57; font-size: 28px; line-height: 1; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(31,16,20,.45); z-index: 2 }
+.fc .wa-prev { left: -16px }
+.fc .wa-next { right: -16px }
+.fc .wa-hint { text-align: center; font-size: 13px; font-weight: 700; color: #c73a57; margin-top: 8px }
+@media (max-width: 720px) {
+  .fc .wa-nav { display: none }
+  .fc .wa-row { margin-inline: -18px; padding-inline: 18px }
+  .fc .wa-card { height: 240px; max-width: 86vw }
+}
+.wa-box { position: fixed; inset: 0; z-index: 1000; background: rgba(20,10,13,.88); display: flex; align-items: center; justify-content: center; padding: 56px 12px 24px }
+.wa-box img { max-width: min(100%, 1000px); max-height: 100%; object-fit: contain; border-radius: 10px; background: #efeae2 }
+.wa-box button { position: absolute; border: 0; background: rgba(255,255,255,.14); color: #fff; width: 46px; height: 46px; border-radius: 9999px; font-size: 26px; line-height: 1; cursor: pointer }
+.wa-box .wa-x { top: 10px; right: 10px }
+.wa-box .wa-l { left: 10px; top: 50% }
+.wa-box .wa-r { right: 10px; top: 50% }
+.wa-box .wa-n { position: absolute; top: 20px; left: 0; right: 0; text-align: center; color: #fff; font: 700 13px system-ui, sans-serif }
+
 /* ── Added: the date picker (dates, then batch times for the chosen date) ── */
 .fc .dates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
 .fc .date { display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--font-body), system-ui, sans-serif; background: #fff; border: 1.5px solid #f2d6dd; border-radius: 14px; padding: 9px 4px; cursor: pointer; color: #1f1014 }
