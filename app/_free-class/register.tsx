@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 
 import { collectSignals } from '@/lib/client-signals';
+import { SLOTS, dateParts, isOpen } from '@/lib/free-class';
 import { trackViewItem } from '@/lib/track';
 
 /**
@@ -10,8 +11,10 @@ import { trackViewItem } from '@/lib/track';
  * ./landing-body.ts. Renders nothing.
  *
  *  - ViewContent, once per session.
- *  - The slot buttons: exactly the source file's <script>, one selected slot
- *    per form, mirrored into that form's hidden `slot` input.
+ *  - The date picker (./slot-picker.ts), per form: dates with no bookable
+ *    batch left are hidden, batches that have started (or start within the
+ *    cutoff) are disabled, and the first open slot is pre-selected. The chosen
+ *    date + time goes into that form's hidden `slot` input as a slot id.
  *  - Both forms submit to /api/register, which records the person in Pabbly and
  *    reports the registration to Meta and GA4, then the visitor is sent to
  *    /thank-you?slot=… as the source file's thank-you page expects.
@@ -23,20 +26,81 @@ const ERRORS: Record<string, string> = {
   'bad-phone': 'Please check your WhatsApp number.',
   'bad-email': 'Please check your email address.',
   'missing-fields': 'Please fill in every field.',
+  'bad-slot': 'Please pick a date and a batch time.',
+  'slot-closed': 'That batch has just closed. Please pick another time.',
 };
+
+const slotId = (date: string, time: string) => `${date}T${time}`;
+const openSlot = (id: string) => {
+  const s = SLOTS.find((x) => x.id === id);
+  return s && isOpen(s) ? s : undefined;
+};
+
+/** Show the batch times for `date` in this picker, keep `prefer` if it is
+ *  still open, else take the first open one, and mirror it into the form. */
+function showDate(picker: HTMLElement, date: string, prefer?: string) {
+  picker.querySelectorAll<HTMLButtonElement>('.date').forEach((b) => {
+    const on = b.dataset.date === date;
+    b.classList.toggle('sel', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const day = picker.querySelector('.picker-day');
+  if (day) {
+    const { weekday, day: d, month } = dateParts(date);
+    day.textContent = `· ${weekday} ${d} ${month}`;
+  }
+  const times = [...picker.querySelectorAll<HTMLButtonElement>('.times .slot')];
+  times.forEach((b) => (b.disabled = !openSlot(slotId(date, b.dataset.time ?? ''))));
+  const pick = times.find((b) => !b.disabled && b.dataset.time === prefer) ?? times.find((b) => !b.disabled);
+  selectTime(picker, date, pick);
+}
+
+function selectTime(picker: HTMLElement, date: string, btn?: HTMLButtonElement) {
+  picker.querySelectorAll<HTMLButtonElement>('.times .slot').forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle('sel', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const input = picker.closest('form')?.querySelector<HTMLInputElement>('input[name="slot"]');
+  if (input) input.value = btn ? slotId(date, btn.dataset.time ?? '') : '';
+}
+
+/** On mount: hide dates with nothing left to book, open the first one. */
+function initPicker(picker: HTMLElement) {
+  const dates = [...picker.querySelectorAll<HTMLButtonElement>('.date')];
+  dates.forEach((b) => {
+    b.hidden = !SLOTS.some((s) => s.date === b.dataset.date && isOpen(s));
+  });
+  const first = dates.find((b) => !b.hidden);
+  if (!first) {
+    picker.querySelectorAll<HTMLElement>('.lbl, .dates, .times').forEach((el) => (el.hidden = true));
+    const none = picker.querySelector<HTMLElement>('.picker-none');
+    if (none) none.hidden = false;
+    picker.closest('form')?.querySelector<HTMLButtonElement>('button[type="submit"]')?.setAttribute('disabled', '');
+    return;
+  }
+  showDate(picker, first.dataset.date ?? '');
+}
 
 export default function RegisterForms() {
   useEffect(() => {
     trackViewItem();
 
+    document.querySelectorAll<HTMLElement>('.picker').forEach(initPicker);
+
     const onClick = (e: MouseEvent) => {
-      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('.slot');
-      const group = btn?.closest('.slots');
-      if (!btn || !group) return;
-      group.querySelectorAll('.slot').forEach((b) => b.classList.remove('sel'));
-      btn.classList.add('sel');
-      const input = btn.closest('form')?.querySelector<HTMLInputElement>('input[name="slot"]');
-      if (input && btn.dataset.slot) input.value = btn.dataset.slot;
+      const target = e.target as HTMLElement | null;
+      const picker = target?.closest<HTMLElement>('.picker');
+      if (!picker) return;
+      const dateBtn = target?.closest<HTMLButtonElement>('.date');
+      if (dateBtn?.dataset.date) {
+        const current = picker.querySelector<HTMLButtonElement>('.times .slot.sel')?.dataset.time;
+        showDate(picker, dateBtn.dataset.date, current);
+        return;
+      }
+      const timeBtn = target?.closest<HTMLButtonElement>('.times .slot');
+      const date = picker.querySelector<HTMLButtonElement>('.date.sel')?.dataset.date;
+      if (timeBtn && !timeBtn.disabled && date) selectTime(picker, date, timeBtn);
     };
 
     const onSubmit = async (e: SubmitEvent) => {
@@ -54,6 +118,16 @@ export default function RegisterForms() {
 
       const data = new FormData(form);
       const slot = String(data.get('slot') ?? '');
+      if (!openSlot(slot)) {
+        err = document.createElement('p');
+        err.className = 'reg-err';
+        err.setAttribute('role', 'alert');
+        err.textContent = slot ? ERRORS['slot-closed'] : ERRORS['bad-slot'];
+        button.after(err);
+        const picker = form.querySelector<HTMLElement>('.picker');
+        if (picker) initPicker(picker);
+        return;
+      }
 
       button.disabled = true;
       button.textContent = 'Booking your class…';

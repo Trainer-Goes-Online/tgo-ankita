@@ -8,38 +8,76 @@ export const PRODUCT_LABEL = 'Free Live Yoga Class';
 export const ITEM_ID = 'bwy-free-class';
 
 /**
- * The free class's bookable slots, exactly as the landing page offers them.
+ * The free class's bookable dates and batch times. EDIT THE DATES HERE: the
+ * landing page's date picker, the register route's validation, the thank-you
+ * label and Pabbly's class fields all read from these two lists.
  *
- * No directive: the register route (server) and the thank-you page both read
- * this. The labels are fixed copy, "Today" and "Tomorrow" relative to the day
- * the visitor books. The register route turns the label into a real IST date
- * and time for Pabbly, so the reminder messages can name the actual day.
+ * Every time runs on every date. Times are IST.
  */
-export const SLOTS = [
-  { label: 'Today 6:00 PM', dayOffset: 0, time: '6:00 PM', h: 18, m: 0 },
-  { label: 'Today 7:00 PM', dayOffset: 0, time: '7:00 PM', h: 19, m: 0 },
-  { label: 'Tomorrow 7:30 AM', dayOffset: 1, time: '7:30 AM', h: 7, m: 30 },
-  { label: 'Tomorrow 9:00 AM', dayOffset: 1, time: '9:00 AM', h: 9, m: 0 },
+export const CLASS_DATES = [
+  '2026-12-21',
+  '2026-12-22',
+  '2026-12-23',
+  '2026-12-24',
+  '2026-12-28',
+  '2026-12-29',
+  '2026-12-30',
+  '2026-12-31',
 ] as const;
 
-export type SlotLabel = (typeof SLOTS)[number]['label'];
+export const CLASS_TIMES = [
+  { key: '07:30', time: '7:30 AM', part: 'Morning' },
+  { key: '09:00', time: '9:00 AM', part: 'Morning' },
+  { key: '18:00', time: '6:00 PM', part: 'Evening' },
+] as const;
 
-export const findSlot = (label: string) => SLOTS.find((s) => s.label === label);
+/** A batch stops taking bookings this many minutes before it starts. */
+export const BOOKING_CUTOFF_MIN = 60;
 
-const IST_OFFSET_MS = 330 * 60 * 1000;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The slot as a concrete IST date ("2026-12-18") and an ISO start time with
- *  the +05:30 offset, both measured from `now`. */
-export function resolveSlot(slot: (typeof SLOTS)[number], now = new Date()) {
-  const ist = new Date(now.getTime() + IST_OFFSET_MS);
-  const day = new Date(
-    Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + slot.dayOffset),
-  );
-  const date = day.toISOString().slice(0, 10);
-  const hh = String(slot.h).padStart(2, '0');
-  const mm = String(slot.m).padStart(2, '0');
-  return { date, startsAt: `${date}T${hh}:${mm}:00+05:30` };
+/** "2026-12-21" -> { weekday: 'Mon', day: '21', month: 'Dec' } */
+export function dateParts(date: string) {
+  const [y, mo, d] = date.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return { weekday: WEEKDAYS[dt.getUTCDay()], day: String(d), month: MONTHS[mo - 1] };
 }
+
+export type Slot = {
+  /** What the form sends and the thank-you url carries: "2026-12-21T07:30". */
+  id: string;
+  /** IST date, "2026-12-21". */
+  date: string;
+  /** "7:30 AM" */
+  time: string;
+  /** As shown to her and sent to Pabbly: "Mon, 21 Dec · 7:30 AM". */
+  label: string;
+  /** ISO start with the IST offset: "2026-12-21T07:30:00+05:30". */
+  startsAt: string;
+  startMs: number;
+};
+
+export const SLOTS: Slot[] = CLASS_DATES.flatMap((date) =>
+  CLASS_TIMES.map((t) => {
+    const { weekday, day, month } = dateParts(date);
+    const startsAt = `${date}T${t.key}:00+05:30`;
+    return {
+      id: `${date}T${t.key}`,
+      date,
+      time: t.time,
+      label: `${weekday}, ${day} ${month} · ${t.time}`,
+      startsAt,
+      startMs: Date.parse(startsAt),
+    };
+  }),
+);
+
+export const findSlot = (id: string) => SLOTS.find((s) => s.id === id);
+
+/** Still bookable: starts at least BOOKING_CUTOFF_MIN minutes from `now`. */
+export const isOpen = (slot: Slot, now = Date.now()) =>
+  slot.startMs - now >= BOOKING_CUTOFF_MIN * 60 * 1000;
 
 /** The community invite on the thank-you page. Empty means not configured. */
 export const WHATSAPP_INVITE = process.env.NEXT_PUBLIC_WHATSAPP_INVITE ?? '';

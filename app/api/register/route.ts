@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 
 import { ATTR_COOKIE, readAttrCookie } from '@/lib/attribution-edge';
-import { WHATSAPP_INVITE, findSlot, resolveSlot } from '@/lib/free-class';
+import { WHATSAPP_INVITE, findSlot, isOpen } from '@/lib/free-class';
 import { FUNNEL_CONFIG, capiReady, isTestMode } from '@/lib/funnel-config';
 import { ga4ServerReady, sendGa4Lead } from '@/lib/ga4-server';
 import { sendCapiEvent } from '@/lib/meta-capi';
@@ -78,6 +78,9 @@ export async function POST(req: Request) {
   if (!slot) {
     return NextResponse.json({ ok: false, reason: 'bad-slot' }, { status: 400 });
   }
+  if (!isOpen(slot)) {
+    return NextResponse.json({ ok: false, reason: 'slot-closed' }, { status: 400 });
+  }
 
   /* One name box on the form: the first word is the first name, the rest the
      last name. Meta matches better on both, and Pabbly gets `name` whole. */
@@ -87,7 +90,6 @@ export async function POST(req: Request) {
   const leadId = crypto.randomUUID();
   const now = new Date();
   const createdAt = now.toISOString();
-  const { date: classDate, startsAt: classStartsAt } = resolveSlot(slot, now);
 
   /* From HEADERS, never the body: the browser cannot know its own IP, and a
      user agent sent up in JSON is trivially forged. */
@@ -138,9 +140,9 @@ export async function POST(req: Request) {
         product: FUNNEL_CONFIG.contentName,
         pregnancyWeek: week,
         classSlot: slot.label,
-        classDate,
+        classDate: slot.date,
         classTime: `${slot.time} IST`,
-        classStartsAt,
+        classStartsAt: slot.startsAt,
         communityLink: WHATSAPP_INVITE,
       })
     : { ok: false, status: 0 };
@@ -192,5 +194,5 @@ export async function POST(req: Request) {
 
   console.log(`[register] ${leadId} lead_event capi=${capi.ok} ga4=${ga4.ok} pabbly=${pabbly.ok}`);
 
-  return NextResponse.json({ ok: true, leadId, slot: slot.label });
+  return NextResponse.json({ ok: true, leadId, slot: slot.id });
 }

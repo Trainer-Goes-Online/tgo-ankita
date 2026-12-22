@@ -116,10 +116,9 @@ export async function sendPabblyLead(p: PabblyLead): Promise<{ ok: boolean; stat
         product: s(p.product),
 
         /* ── The class ───────────────────────────────────────────────────
-           `class_slot` is the button she picked, as shown ("Today 6:00 PM").
-           `class_date` / `class_time` / `class_starts_at` are that choice as a
-           real IST date, worked out at the moment she registered, so the
-           reminder templates can name the actual day. */
+           `class_slot` is her pick as shown ("Mon, 21 Dec · 7:30 AM").
+           `class_date` / `class_time` / `class_starts_at` are the same slot as
+           an IST date, time and ISO start, for the reminder templates. */
         pregnancy_week: s(p.pregnancyWeek),
         class_slot: s(p.classSlot),
         class_date: s(p.classDate),

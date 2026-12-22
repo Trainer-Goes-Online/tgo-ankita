@@ -59,6 +59,25 @@
 .fc .slot.sel { border-color: #f24c69; background: #ffe8ee; box-shadow: 0 0 0 3px rgba(248,113,134,.2) }
 .fc .reg { display: contents }
 
+/* ── Added: the date picker (dates, then batch times for the chosen date) ── */
+.fc .dates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.fc .date { display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--font-body), system-ui, sans-serif; background: #fff; border: 1.5px solid #f2d6dd; border-radius: 14px; padding: 9px 4px; cursor: pointer; color: #1f1014 }
+.fc .date:hover { border-color: #f87186 }
+.fc .date .dw, .fc .date .dm { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #c73a57 }
+.fc .date .dd { font-family: var(--font-display), Georgia, serif; font-size: 22px; font-weight: 800; line-height: 1.1 }
+.fc .date.sel { border-color: #f24c69; background: #ffe8ee; box-shadow: 0 0 0 3px rgba(248,113,134,.2) }
+.fc .picker-times-lbl { margin-top: 16px }
+.fc .picker-day { color: #c73a57 }
+.fc .times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.fc .slot[disabled] { cursor: not-allowed; opacity: .45; background: #faf3f5 }
+.fc .slot[disabled]:hover { border-color: #f2d6dd }
+.fc .slot[disabled] .sd { color: #8a6b73 }
+.fc .picker-none { font-size: 14px; font-weight: 700; color: #4b2a33; background: #fff4f7; border: 1px solid #f2d6dd; border-radius: 12px; padding: 12px 14px }
+.fc .picker [hidden] { display: none !important }
+.fc .times .slot .st { white-space: nowrap }
+@media (max-width: 720px) { .fc .times .slot { padding: 10px 10px } .fc .times .slot .st { font-size: 15px } .fc .times .slot .sd { font-size: 10px } }
+
+
 /* Landing is 1120px wide, thank-you 900px, as in the two files. */
 .fc .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 40px }
 .fc.fc-ty .wrap { max-width: 900px }
