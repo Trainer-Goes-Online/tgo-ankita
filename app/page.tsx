@@ -19,7 +19,10 @@ export const metadata: Metadata = {
     'Join a free live prenatal yoga class with Ankita Singh. Prepare for a normal delivery and shorter labour hours. Any week of pregnancy. Live on Zoom.',
 };
 
-const LANDING_HTML = withWaWall(withSlotPicker(LANDING_BODY));
+/* Sticky CTA bar, shown by ./_free-class/register.tsx between the two forms. */
+const STICKY_CTA = `<div class="sticky-cta" aria-hidden="true"><div class="sticky-in"><p class="sticky-t"><b>Free Live Prenatal Yoga Class</b><span>Live on Zoom · any week of pregnancy</span></p><a class="cta" href="#book" tabindex="-1">Book My Free Class →</a></div></div>`;
+
+const LANDING_HTML = withWaWall(withSlotPicker(LANDING_BODY)) + STICKY_CTA;
 
 export default function Page() {
   return (

@@ -176,12 +176,43 @@ function selectTime(picker: HTMLElement, date: string, btn?: HTMLButtonElement) 
   if (input) input.value = btn ? slotId(date, btn.dataset.time ?? '') : '';
 }
 
-/** On mount: hide dates with nothing left to book, open the first one. */
-function initPicker(picker: HTMLElement) {
+/**
+ * Sticky CTA bar: on screen from the top of the page (client, 23 Dec 2026).
+ * It hides only while the #book form is on screen, so it never covers it.
+ */
+function stickyCta(): () => void {
+  const bar = document.querySelector<HTMLElement>('.sticky-cta');
+  if (!bar) return () => {};
+  const show = (on: boolean) => {
+    bar.classList.toggle('on', on);
+    bar.setAttribute('aria-hidden', String(!on));
+    bar.querySelector('a')?.setAttribute('tabindex', on ? '0' : '-1');
+  };
+  show(true);
+  const book = document.getElementById('book');
+  if (!book || !('IntersectionObserver' in window)) return () => {};
+  const io = new IntersectionObserver(([e]) => show(!e.isIntersecting));
+  io.observe(book);
+  return () => io.disconnect();
+}
+
+/** The hero form shows only this many upcoming dates (client, 23 Dec 2026). */
+const HERO_DATES = 3;
+
+/** On mount: hide dates with nothing left to book, open the first one.
+    `limit` keeps only the first N dates that still have an open batch. */
+function initPicker(picker: HTMLElement, limit?: number) {
+  /* Remembered on the element, so a re-run after a closed batch keeps it. */
+  if (limit !== undefined) picker.dataset.limit = String(limit);
+  const max = Number(picker.dataset.limit || Infinity);
   const dates = [...picker.querySelectorAll<HTMLButtonElement>('.date')];
+  let shown = 0;
   dates.forEach((b) => {
-    b.hidden = !SLOTS.some((s) => s.date === b.dataset.date && isOpen(s));
+    const open = SLOTS.some((s) => s.date === b.dataset.date && isOpen(s));
+    b.hidden = !open || shown >= max;
+    if (!b.hidden) shown++;
   });
+  picker.style.setProperty('--date-cols', String(Math.min(Math.max(shown, 1), 4)));
   const first = dates.find((b) => !b.hidden);
   if (!first) {
     picker.querySelectorAll<HTMLElement>('.lbl, .dates, .times').forEach((el) => (el.hidden = true));
@@ -197,7 +228,9 @@ export default function RegisterForms() {
   useEffect(() => {
     trackViewItem();
 
-    document.querySelectorAll<HTMLElement>('.picker').forEach(initPicker);
+    /* The first picker is the hero form's; #book keeps every date. */
+    document.querySelectorAll<HTMLElement>('.picker').forEach((p, i) => initPicker(p, i === 0 ? HERO_DATES : Infinity));
+    const stopSticky = stickyCta();
     const stopRows = [
       autoScroll(document.querySelector<HTMLElement>('.wa-row'), 40),
       autoScroll(document.querySelector<HTMLElement>('.yt-grid'), 30),
@@ -314,6 +347,7 @@ export default function RegisterForms() {
     document.addEventListener('submit', onSubmit);
     return () => {
       stopRows.forEach((stop) => stop());
+      stopSticky();
       document.removeEventListener('click', onClick);
       document.removeEventListener('submit', onSubmit);
     };

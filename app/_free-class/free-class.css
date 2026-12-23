@@ -109,7 +109,7 @@
 .wa-box .wa-n { position: absolute; top: 20px; left: 0; right: 0; text-align: center; color: #fff; font: 700 13px system-ui, sans-serif }
 
 /* ── Added: the date picker (dates, then batch times for the chosen date) ── */
-.fc .dates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.fc .dates { display: grid; grid-template-columns: repeat(var(--date-cols, 4), minmax(0, 1fr)); gap: 8px }
 .fc .date { display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--font-body), system-ui, sans-serif; background: #fff; border: 1.5px solid #f2d6dd; border-radius: 14px; padding: 9px 4px; cursor: pointer; color: #1f1014 }
 .fc .date:hover { border-color: #f87186 }
 .fc .date .dw, .fc .date .dm { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #c73a57 }
@@ -160,3 +160,18 @@
   .fc.fc-ty .card > div[style*="gap:20px"] { gap: 14px !important }
   .fc.fc-ty .num { width: 34px; height: 34px; font-size: 17px }
 }
+
+/* ── Added: sticky CTA bar (LAUNCH standard). Hidden over the two forms. ── */
+.fc .sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(255,255,255,.97); border-top: 1px solid #f2d6dd; box-shadow: 0 -12px 30px -18px rgba(31,16,20,.35); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); transform: translateY(110%); transition: transform .3s ease; }
+.fc .sticky-cta.on { transform: none }
+.fc .sticky-in { max-width: 1080px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; box-sizing: border-box }
+.fc .sticky-t b { display: block; font-family: var(--font-display), Georgia, serif; font-size: 18px; color: #1f1014 }
+.fc .sticky-t span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: #4b2a33 }
+.fc .sticky-cta .cta { padding: 14px 28px; font-size: 16px; white-space: nowrap; box-shadow: 0 10px 22px -12px rgba(31,16,20,.5) }
+@media (max-width: 720px) {
+  .fc .sticky-cta { padding: 10px 0 calc(10px + env(safe-area-inset-bottom)) }
+  .fc .sticky-in { padding: 0 14px }
+  .fc .sticky-t { display: none }
+  .fc .sticky-cta .cta { width: 100%; box-sizing: border-box; padding: 15px 20px }
+}
+.fc:has(> .sticky-cta) { padding-bottom: 84px }
