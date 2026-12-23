@@ -196,8 +196,8 @@ function stickyCta(): () => void {
   return () => io.disconnect();
 }
 
-/** The hero form shows only this many upcoming dates (client, 23 Dec 2026). */
-const HERO_DATES = 3;
+/** Both forms show only this many upcoming dates (client, 23 Dec 2026). */
+const SHOW_DATES = 3;
 
 /** On mount: hide dates with nothing left to book, open the first one.
     `limit` keeps only the first N dates that still have an open batch. */
@@ -228,8 +228,7 @@ export default function RegisterForms() {
   useEffect(() => {
     trackViewItem();
 
-    /* The first picker is the hero form's; #book keeps every date. */
-    document.querySelectorAll<HTMLElement>('.picker').forEach((p, i) => initPicker(p, i === 0 ? HERO_DATES : Infinity));
+    document.querySelectorAll<HTMLElement>('.picker').forEach((p) => initPicker(p, SHOW_DATES));
     const stopSticky = stickyCta();
     const stopRows = [
       autoScroll(document.querySelector<HTMLElement>('.wa-row'), 40),
