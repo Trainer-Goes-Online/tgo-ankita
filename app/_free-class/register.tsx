@@ -3,7 +3,17 @@
 import { useEffect } from 'react';
 
 import { collectSignals } from '@/lib/client-signals';
-import { EARLY_KEY, SLOTS, TRIMESTERS, dateParts, findTrimester, fitsTrimester, isOpen, questionLive } from '@/lib/free-class';
+import {
+  EARLY_KEY,
+  SLOTS,
+  TRIMESTERS,
+  dateParts,
+  findTrimester,
+  fitsTrimester,
+  isClosedDayShown,
+  isOpen,
+  questionLive,
+} from '@/lib/free-class';
 import { trackViewItem } from '@/lib/track';
 
 /**
@@ -299,6 +309,8 @@ function showDate(picker: HTMLElement, date: string, prefer?: string) {
     day.textContent = `· ${weekday} ${d} ${month}`;
   }
   const times = [...picker.querySelectorAll<HTMLButtonElement>('.times .slot')];
+  /* Every time is shown; one that has closed, or does not run that day
+     (SKIPPED_SLOTS), is greyed out and cannot be picked. */
   times.forEach((b) => (b.disabled = !openSlot(slotId(date, b.dataset.time ?? ''))));
   const pick = times.find((b) => !b.disabled && b.dataset.time === prefer) ?? times.find((b) => !b.disabled);
   selectTime(picker, date, pick);
@@ -369,14 +381,25 @@ function initPicker(picker: HTMLElement, limit?: number) {
     selectTime(picker, '', undefined);
     return;
   }
+  const hasOpen = (date?: string) =>
+    SLOTS.some((s) => s.date === date && isOpen(s, now()) && fitsTrimester(s, trimester));
   let shown = 0;
   dates.forEach((b) => {
-    const open = SLOTS.some((s) => s.date === b.dataset.date && isOpen(s, now()) && fitsTrimester(s, trimester));
-    b.hidden = !open || shown >= max;
-    if (!b.hidden) shown++;
+    /* A date with a bookable batch counts toward the limit. A no-class day
+       still to come (31 Dec) is shown too, all its times greyed out, but does
+       not use up one of the limited places, so a bookable date is not pushed
+       out by it. */
+    const open = hasOpen(b.dataset.date);
+    const closedDay = !open && isClosedDayShown(b.dataset.date ?? '', now());
+    b.hidden = !(open || closedDay) || shown >= max;
+    /* Nothing to book that day: greyed out and not tappable, like a closed batch. */
+    b.disabled = closedDay;
+    if (!b.hidden && open) shown++;
   });
-  picker.style.setProperty('--date-cols', String(Math.min(Math.max(shown, 1), 4)));
-  const first = dates.find((b) => !b.hidden);
+  const visible = dates.filter((b) => !b.hidden).length;
+  picker.style.setProperty('--date-cols', String(Math.min(Math.max(visible, 1), 4)));
+  /* Open on the first date that can actually be booked. */
+  const first = dates.find((b) => !b.hidden && hasOpen(b.dataset.date));
   if (!first) {
     picker.querySelectorAll<HTMLElement>('.lbl, .dates, .times').forEach((el) => (el.hidden = true));
     if (none) none.hidden = false;
@@ -443,6 +466,7 @@ export default function RegisterForms() {
         return;
       }
       const dateBtn = target?.closest<HTMLButtonElement>('.date');
+      if (dateBtn?.disabled) return;
       if (dateBtn?.dataset.date) {
         const current = picker.querySelector<HTMLButtonElement>('.times .slot.sel')?.dataset.time;
         showDate(picker, dateBtn.dataset.date, current);

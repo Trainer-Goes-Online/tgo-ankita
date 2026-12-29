@@ -29,7 +29,10 @@ export const CLASS_DATES = [
   '2026-12-28',
   '2026-12-29',
   '2026-12-30',
+  /* 31 Dec: no class (client unavailable), shown with every batch greyed out.
+     1 Jan: the 6 PM batch only, 7:30 and 9:00 shown greyed out. */
   '2026-12-31',
+  '2027-01-01',
 ] as const;
 
 export const CLASS_TIMES = [
@@ -38,8 +41,17 @@ export const CLASS_TIMES = [
   { key: '18:00', time: '6:00 PM', part: 'Evening' },
 ] as const;
 
-/** Batches that do not run: "date T time" (client: no 6 PM batch on 31 Dec). */
-export const SKIPPED_SLOTS: readonly string[] = ['2026-12-31T18:00'];
+/**
+ * Batches that do not run: "date T time". They cannot be booked, and the form
+ * shows them greyed out like a closed batch (client, 29 Dec 2026).
+ */
+export const SKIPPED_SLOTS: readonly string[] = [
+  '2026-12-31T07:30',
+  '2026-12-31T09:00',
+  '2026-12-31T18:00',
+  '2027-01-01T07:30',
+  '2027-01-01T09:00',
+];
 
 /** The weekly, trimester-based schedule: first and last date it generates. */
 export const WEEKLY_FROM = '2027-01-04';
@@ -47,13 +59,13 @@ export const WEEKLY_UNTIL = '2027-03-31';
 
 /**
  * The trimester question, shown as a pop-up on every page load from
- * QUESTION_LIVE_FROM: midnight IST on 1 Jan (client). 31 Dec 9 AM is the last
- * December batch; between its booking cut-off and midnight nothing is bookable.
+ * QUESTION_LIVE_FROM: midnight IST on 2 Jan (client). 1 Jan 6 PM is the last
+ * batch before it; between its booking cut-off and midnight nothing is bookable.
  * `days` are weekdays: 0 Sun, 1 Mon, 2 Tue, 3 Wed, 4 Thu, 5 Fri, 6 Sat.
  * An option with no days cannot book: `early` (Week 1-5) is told to come
  * back from Week 6 (client, Dec 2026).
  */
-export const QUESTION_LIVE_FROM = '2027-01-01T00:00:00+05:30';
+export const QUESTION_LIVE_FROM = '2027-01-02T00:00:00+05:30';
 
 export const TRIMESTERS: readonly {
   key: string;
@@ -139,6 +151,15 @@ export const SLOTS: Slot[] = ALL_DATES.flatMap((date) =>
 );
 
 export const findSlot = (id: string) => SLOTS.find((s) => s.id === id);
+
+/**
+ * A one-off date on which every batch is skipped (31 Dec). The picker still
+ * shows it, with every time greyed out, until that day is over in IST.
+ */
+export const isClosedDayShown = (date: string, now = Date.now()) =>
+  (CLASS_DATES as readonly string[]).includes(date) &&
+  !SLOTS.some((s) => s.date === date) &&
+  now < Date.parse(`${date}T00:00:00+05:30`) + 86_400_000;
 
 /** Still bookable: starts at least BOOKING_CUTOFF_MIN minutes from `now`. */
 export const isOpen = (slot: Slot, now = Date.now()) =>

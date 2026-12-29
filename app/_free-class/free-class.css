@@ -234,3 +234,9 @@
 .tri-early-on .fc div:has(> .card form.reg) { align-items: center }
 .tri-early-on .fc .card:has(form.reg) { padding-block: 32px }
 .tri-early-on .fc .picker-early b, .tri-early-on .fc .picker-early { text-wrap: balance }
+
+/* A date with no class at all (31 Dec): greyed out and not tappable, matching
+   the greyed-out batch times. */
+.fc .date[disabled] { cursor: not-allowed; opacity: .45; background: #faf3f5 }
+.fc .date[disabled]:hover { border-color: #f2d6dd }
+.fc .date[disabled] .dw, .fc .date[disabled] .dm { color: #8a6b73 }
